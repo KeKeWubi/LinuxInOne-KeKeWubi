@@ -64,7 +64,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config curl xz-utils dpkg-dev rpm \
             libibus-1.0-dev libnotify-dev libglib2.0-dev \
-            libboost1.74-dev libboost-regex1.74-dev libgoogle-glog-dev \
+            libboost1.74-dev libboost-regex1.74-dev \
             libleveldb-dev libmarisa-dev libyaml-cpp-dev libopencc-dev
           cmake --version | head -1
           gcc --version | head -1
@@ -79,7 +79,7 @@ jobs:
       - name: 编译自带 librime（静态，内置 lua）
         run: |
           set -euo pipefail
-          if [ -f "${DEPS_PREFIX}/lib/librime.a" ]; then
+          if [ -f "${DEPS_PREFIX}/lib/librime.a" ] && [ -f "${DEPS_PREFIX}/keke-extra-libs" ]; then
             echo "缓存命中，跳过编译"
           else
             ./package/build-librime.sh "${DEPS_PREFIX}"
@@ -92,7 +92,7 @@ jobs:
       - name: 编译引擎
         run: |
           set -euo pipefail
-          EXTRA="$(ls /usr/lib/*/libboost_regex.a);$(ls /usr/lib/*/libglog.a);$(ls /usr/lib/*/libleveldb.a);$(ls /usr/lib/*/libmarisa.a);$(ls /usr/lib/*/libyaml-cpp.a);$(ls /usr/lib/*/libopencc.so)"
+          EXTRA="$(cat "${DEPS_PREFIX}/keke-extra-libs")"
           echo "静态依赖：${EXTRA}"
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \

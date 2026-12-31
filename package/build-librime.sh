@@ -12,8 +12,12 @@
 #
 # 依赖（Ubuntu 22.04 jammy，全部来自官方源，且都自带 .a 静态库）：
 #   build-essential cmake ninja-build pkg-config curl ca-certificates xz-utils
-#   libboost1.74-dev libboost-regex1.74-dev libgoogle-glog-dev
+#   libboost1.74-dev libboost-regex1.74-dev
 #   libleveldb-dev libmarisa-dev libyaml-cpp-dev libopencc-dev
+#
+# glog 不用系统的：jammy 的 libgoogle-glog-dev 是 0.4.0 代码，没有
+# google::IsGoogleLoggingInitialized()（librime 1.16 用了它），编译会直接失败。
+# 这里顺手编一个 glog 0.6.0 静态库，和 librime 一起装进 PREFIX。
 #
 # lua 不用系统的 liblua5.4-dev：各发行版 liblua 的 soname 不一样
 # （Debian/Ubuntu 是 liblua5.4.so.0，Fedora 是 liblua-5.4.so.0），
@@ -30,6 +34,7 @@ LIBRIME_VERSION="1.16.0"
 LIBRIME_COMMIT="a251145"
 LUA_PLUGIN_COMMIT="68f9c36"
 LUA_VERSION="5.4.8"
+GLOG_VERSION="0.6.0"
 
 CACHE="${KEKE_CACHE:-${ROOT}/.cache}"
 SRC="${CACHE}/src"
@@ -71,16 +76,35 @@ rm -f "${LUA_THIRD}/lua.c" "${LUA_THIRD}/luac.c"
 [[ -f "${LUA_THIRD}/lua.h" ]] || { echo "lua 源码解包失败（缺 lua.h）" >&2; exit 1; }
 echo "内置 lua ${LUA_VERSION}：$(ls "${LUA_THIRD}"/*.c | wc -l) 个 .c"
 
-# 3) 依赖定位 ---------------------------------------------------------------
+# 3) glog 0.6.0（静态） ------------------------------------------------------
+#    系统 glog 太老（0.4.0）编不过 librime 1.16，自带一个新的一起静态链。
+if [[ ! -f "${PREFIX}/lib/libglog.a" ]]; then
+    GLOG_TGZ="${SRC}/glog-${GLOG_VERSION}.tar.gz"
+    fetch "https://github.com/google/glog/archive/refs/tags/v${GLOG_VERSION}.tar.gz" "${GLOG_TGZ}"
+    rm -rf "${SRC}/glog"
+    mkdir -p "${SRC}/glog"
+    tar -xzf "${GLOG_TGZ}" -C "${SRC}/glog" --strip-components=1
+    cmake -S "${SRC}/glog" -B "${BUILD}/glog" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DWITH_GFLAGS=OFF -DWITH_GTEST=OFF -DWITH_UNWIND=OFF \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DCMAKE_INSTALL_PREFIX="${PREFIX}"
+    cmake --build "${BUILD}/glog" -j"$(nproc)"
+    cmake --install "${BUILD}/glog"
+fi
+[[ -f "${PREFIX}/lib/libglog.a" ]] || { echo "glog 静态库没编出来" >&2; exit 1; }
+
+# 4) 依赖定位 ---------------------------------------------------------------
 OPENCC_SO="$(ls /usr/lib/*/libopencc.so 2>/dev/null | head -1 || true)"
 [[ -n "${OPENCC_SO}" ]] || { echo "缺 libopencc-dev（找不到 libopencc.so）" >&2; exit 1; }
 
 # librime 1.16 在 BUILD_STATIC 下会去找 opencc 的 .a，但 Debian/Ubuntu 的
 # libopencc-dev 只带 .so。这里显式钉住 .so（动态链接只剩它一个），其余依赖仍是 .a。
 # 可可配置不用简繁转换（方案里没有 simplifier），opencc 只是 librime 的硬链接依赖。
-for lib in libboost_regex.a libglog.a libleveldb.a libmarisa.a libyaml-cpp.a; do
+for lib in libboost_regex.a libleveldb.a libmarisa.a libyaml-cpp.a; do
     ls /usr/lib/*/"${lib}" >/dev/null 2>&1 || {
-        echo "缺静态库 ${lib}：检查 libboost-regex1.74-dev / libgoogle-glog-dev / libleveldb-dev / libmarisa-dev / libyaml-cpp-dev" >&2
+        echo "缺静态库 ${lib}：检查 libboost-regex1.74-dev / libleveldb-dev / libmarisa-dev / libyaml-cpp-dev" >&2
         exit 1
     }
 done
@@ -88,7 +112,7 @@ done
 GENERATOR="Unix Makefiles"
 command -v ninja >/dev/null 2>&1 && GENERATOR="Ninja"
 
-# 4) 编译并安装 -------------------------------------------------------------
+# 5) 编译并安装 -------------------------------------------------------------
 echo "编译 librime ${LIBRIME_VERSION}（${LIBRIME_COMMIT}）+ librime-lua（${LUA_PLUGIN_COMMIT}）"
 rm -rf "${BUILD}/librime"
 cmake -S "${SRC}/librime" -B "${BUILD}/librime" -G "${GENERATOR}" \
@@ -97,13 +121,19 @@ cmake -S "${SRC}/librime" -B "${BUILD}/librime" -G "${GENERATOR}" \
     -DBUILD_STATIC=ON \
     -DBUILD_TEST=OFF \
     -DENABLE_LOGGING=ON \
+    -DGlog_INCLUDE_PATH="${PREFIX}/include" \
+    -DGlog_LIBRARY="${PREFIX}/lib/libglog.a" \
     -DOpencc_LIBRARY="${OPENCC_SO}" \
     -DCMAKE_INSTALL_PREFIX="${PREFIX}"
 cmake --build "${BUILD}/librime" -j"$(nproc)"
 cmake --install "${BUILD}/librime"
 
+# 6) 把引擎要补的静态库写成一个文件，CI 与 README 直接读，避免各处 glob 走样
+EXTRA_LIBS="$(ls /usr/lib/*/libboost_regex.a);${PREFIX}/lib/libglog.a;$(ls /usr/lib/*/libleveldb.a);$(ls /usr/lib/*/libmarisa.a);$(ls /usr/lib/*/libyaml-cpp.a);${OPENCC_SO}"
+printf '%s' "${EXTRA_LIBS}" > "${PREFIX}/keke-extra-libs"
+
 echo
 echo "已装到 ${PREFIX}："
-ls -l "${PREFIX}/lib/librime.a" "${PREFIX}/include/rime_api.h" 2>/dev/null || true
-echo "静态链接引擎时需要的额外库（KEKE_EXTRA_LIBS 用）："
-echo "  $(ls /usr/lib/*/libboost_regex.a) /usr/lib/*/libglog.a /usr/lib/*/libleveldb.a /usr/lib/*/libmarisa.a /usr/lib/*/libyaml-cpp.a ${OPENCC_SO}"
+ls -l "${PREFIX}/lib/librime.a" "${PREFIX}/lib/libglog.a" "${PREFIX}/include/rime_api.h" 2>/dev/null || true
+echo "静态链接引擎时需要的额外库（已写入 ${PREFIX}/keke-extra-libs）："
+echo "  ${EXTRA_LIBS}"
