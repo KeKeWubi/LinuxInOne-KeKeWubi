@@ -226,6 +226,17 @@ jobs:
         with:
           name: keke-wubi-amd64
           path: dist
+      - name: 摸清 Fedora 的 opencc 底细
+        run: |
+          set +e
+          echo "== 谁提供 libopencc"
+          dnf -q repoquery --whatprovides 'libopencc.so*' || true
+          echo "== opencc 包版本与文件"
+          dnf -q repoquery --qf '%{name}-%{version}-%{release}\n' opencc opencc-libs 2>/dev/null || true
+          dnf -q repoquery -l opencc 2>/dev/null | grep -E 'libopencc' || true
+          echo "== glibc"
+          ldd --version | head -1
+
       - name: dnf 装一遍
         run: |
           set -euo pipefail
