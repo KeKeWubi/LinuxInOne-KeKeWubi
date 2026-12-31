@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: 苏轲 <iSuke@msn.com>
 Installed-Size: @SIZE@
-Depends: ibus (>= 1.5.0), libc6 (>= 2.35), libglib2.0-0 | libglib2.0-0t64, libnotify4, libstdc++6
+Depends: ibus (>= 1.5.0), libc6 (>= 2.35), libglib2.0-0 | libglib2.0-0t64, libmarisa0, libnotify4, libstdc++6
 Recommends: fonts-noto-cjk
 Section: utils
 Priority: optional

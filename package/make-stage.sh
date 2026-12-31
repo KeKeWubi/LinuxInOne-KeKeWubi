@@ -50,7 +50,12 @@ if [[ -n "${OPENCC_SO}" && -f "${OPENCC_SO}" ]]; then
         ldd "${ENGINE_STAGED}" >&2 || true
         exit 1
     fi
-    echo "   自带 ${OPENCC_SONAME}"
+    echo "   自带 ${OPENCC_SONAME}（它自己的动态依赖见下，deb/rpm 的 Depends 要跟上）"
+    ldd "${STAGE}${PREFIX}/lib/keke-wubi/${OPENCC_SONAME}" | grep -vE 'linux-vdso|ld-linux' | sed 's/^/     /'
+    if ldd "${STAGE}${PREFIX}/lib/keke-wubi/${OPENCC_SONAME}" | grep -q 'not found'; then
+        echo "自带 opencc 有找不到的依赖" >&2
+        exit 1
+    fi
 else
     echo "   引擎没有链 opencc，跳过" >&2
 fi
