@@ -10,6 +10,11 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+# 容器里的默认 shell 是 dash，不支持 `set -o pipefail`；全部步骤统一用 bash
+defaults:
+  run:
+    shell: bash
+
 env:
   # 与 keke-data.lock 保持一致；改版本时两边一起改
   LIBRIME_VERSION: '1.16.0'
