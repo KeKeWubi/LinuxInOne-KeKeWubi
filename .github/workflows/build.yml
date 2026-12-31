@@ -65,7 +65,7 @@ jobs:
             build-essential cmake ninja-build pkg-config curl xz-utils dpkg-dev rpm \
             libibus-1.0-dev libnotify-dev libglib2.0-dev \
             libboost1.74-dev libboost-regex1.74-dev \
-            libleveldb-dev libmarisa-dev libyaml-cpp-dev libopencc-dev
+            libleveldb-dev libsnappy-dev libmarisa-dev libyaml-cpp-dev libopencc-dev
           cmake --version | head -1
           gcc --version | head -1
           rpmbuild --version

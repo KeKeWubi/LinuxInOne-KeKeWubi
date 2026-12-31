@@ -12,7 +12,7 @@
 #
 # 依赖（Ubuntu 22.04 jammy，全部来自官方源，且都自带 .a 静态库）：
 #   build-essential cmake ninja-build pkg-config curl ca-certificates xz-utils
-#   libboost1.74-dev libboost-regex1.74-dev
+#   libboost1.74-dev libboost-regex1.74-dev libsnappy-dev
 #   libleveldb-dev libmarisa-dev libyaml-cpp-dev libopencc-dev
 #
 # glog 不用系统的：jammy 的 libgoogle-glog-dev 是 0.4.0 代码，没有
@@ -102,9 +102,9 @@ OPENCC_SO="$(ls /usr/lib/*/libopencc.so 2>/dev/null | head -1 || true)"
 # librime 1.16 在 BUILD_STATIC 下会去找 opencc 的 .a，但 Debian/Ubuntu 的
 # libopencc-dev 只带 .so。这里显式钉住 .so（动态链接只剩它一个），其余依赖仍是 .a。
 # 可可配置不用简繁转换（方案里没有 simplifier），opencc 只是 librime 的硬链接依赖。
-for lib in libboost_regex.a libleveldb.a libmarisa.a libyaml-cpp.a; do
+for lib in libboost_regex.a libleveldb.a libsnappy.a libmarisa.a libyaml-cpp.a; do
     ls /usr/lib/*/"${lib}" >/dev/null 2>&1 || {
-        echo "缺静态库 ${lib}：检查 libboost-regex1.74-dev / libleveldb-dev / libmarisa-dev / libyaml-cpp-dev" >&2
+        echo "缺静态库 ${lib}：检查 libboost-regex1.74-dev / libleveldb-dev / libsnappy-dev / libmarisa-dev / libyaml-cpp-dev" >&2
         exit 1
     }
 done
@@ -129,7 +129,7 @@ cmake --build "${BUILD}/librime" -j"$(nproc)"
 cmake --install "${BUILD}/librime"
 
 # 6) 把引擎要补的静态库写成一个文件，CI 与 README 直接读，避免各处 glob 走样
-EXTRA_LIBS="$(ls /usr/lib/*/libboost_regex.a);${PREFIX}/lib/libglog.a;$(ls /usr/lib/*/libleveldb.a);$(ls /usr/lib/*/libmarisa.a);$(ls /usr/lib/*/libyaml-cpp.a);${OPENCC_SO}"
+EXTRA_LIBS="$(ls /usr/lib/*/libboost_regex.a);${PREFIX}/lib/libglog.a;$(ls /usr/lib/*/libleveldb.a);$(ls /usr/lib/*/libsnappy.a);$(ls /usr/lib/*/libmarisa.a);$(ls /usr/lib/*/libyaml-cpp.a);${OPENCC_SO}"
 printf '%s' "${EXTRA_LIBS}" > "${PREFIX}/keke-extra-libs"
 
 echo
