@@ -60,7 +60,8 @@ target_link_libraries(ibus-engine-keke
   ${KEKE_EXTRA_LIBS}
   stdc++
   ${CMAKE_DL_LIBS}
-  pthread)
+  pthread
+  m)   # 静态 librime 里 user_db 等用到 exp/log，必须显式带 -lm
 
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/rime.xml.in"
