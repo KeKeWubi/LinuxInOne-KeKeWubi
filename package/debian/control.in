@@ -1,0 +1,19 @@
+Package: keke-wubi
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: 苏轲 <iSuke@msn.com>
+Installed-Size: @SIZE@
+Depends: ibus (>= 1.5.0), libc6 (>= 2.35), libglib2.0-0 | libglib2.0-0t64, libnotify4, libopencc1.1 | libopencc1.1t64, libstdc++6
+Recommends: fonts-noto-cjk
+Section: utils
+Priority: optional
+Homepage: https://keke.kim/
+Description: 可可五笔输入法（IBus 引擎）
+ 可可五笔是面向五笔用户的 Rime 定制发行版：自带 Rime 内核与 lua 插件，
+ 内置 86 / 98 / 新世纪三套五笔方案和约 24 万条词库，装完即可输入。
+ .
+ 本包为 Linux（IBus）版，方案与词库跟 Windows、macOS 版同源同版本。
+ 安装后在「设置 → 键盘 → 输入源」里添加「汉语（可可五笔）」即可，
+ 也可以跑 keke-wubi-add-input-source 一键加进 GNOME 输入源。
+ 用户配置目录沿用 ibus 生态的 ~/.config/ibus/rime（可用环境变量
+ KEKE_WUBI_USER_DATA_DIR 或 --user-dir 改到别处）。

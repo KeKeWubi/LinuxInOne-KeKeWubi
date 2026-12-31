@@ -1,0 +1,22 @@
+# 自己写的源码统一 LF
+* text=auto eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.lua text eol=lf
+*.sh text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.in text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+
+*.idx binary
+*.ico binary
+*.png binary
+*.zip binary
+
+# data/keke 是从配置仓库拿的快照，必须原样字节：里面有 CRLF 文件，
+# 也有按字节生成的 .idx，转换一次就对不上。规则放最后才生效。
+data/keke/** -text
+data/shared/LICENSE-rime-prelude.txt -text

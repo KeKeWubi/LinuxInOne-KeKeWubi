@@ -1,0 +1,50 @@
+# rpm 包装。安装树由 package/make-stage.sh 生成，与 deb / tar.gz 内容一致。
+# 版本拆成 Version / Release：deb 的 1.6.1+keke1 → rpm 的 1.6.1-keke1。
+Name:           keke-wubi
+Version:        @RPM_VERSION@
+Release:        @RPM_RELEASE@%{?dist}
+Summary:        可可五笔输入法（IBus 引擎）
+License:        GPL-3.0-or-later
+URL:            https://keke.kim/
+Requires:       ibus
+Requires:       glib2
+Requires:       libnotify
+Requires:       opencc
+Requires:       glibc
+Requires:       libstdc++
+
+%description
+可可五笔是面向五笔用户的 Rime 定制发行版：自带 Rime 内核与 lua 插件，
+内置 86 / 98 / 新世纪三套五笔方案和约 24 万条词库，装完即可输入。
+
+本包为 Linux（IBus）版，方案与词库跟 Windows、macOS 版同源同版本。
+安装后在「设置 → 键盘 → 输入源」里添加「汉语（可可五笔）」即可，
+也可以跑 keke-wubi-add-input-source 一键加进 GNOME 输入源。
+用户配置目录沿用 ibus 生态的 ~/.config/ibus/rime。
+
+%install
+cp -a @STAGEDIR@/. %{buildroot}/
+
+%files
+/usr/lib/keke-wubi/ibus-engine-keke
+/usr/share/ibus/component/keke.xml
+/usr/share/keke-wubi
+/usr/bin/keke-wubi-add-input-source
+/usr/share/doc/keke-wubi
+
+%post
+if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache --system >/dev/null 2>&1 || true
+fi
+
+%preun
+if [ "$1" = 0 ]; then
+    pkill -f '/keke-wubi/ibus-engine-keke' 2>/dev/null || true
+fi
+
+%postun
+if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache --system >/dev/null 2>&1 || true
+fi
+
+%changelog

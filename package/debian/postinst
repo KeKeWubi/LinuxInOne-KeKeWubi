@@ -1,0 +1,10 @@
+#!/bin/sh
+# 安装/升级后：刷新 ibus 的组件缓存，让新的 keke.xml 立刻被看见。
+# 不在这里替用户做「部署」或「添加输入源」——那属于用户自己的会话。
+set -e
+
+if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache --system >/dev/null 2>&1 || true
+fi
+
+exit 0

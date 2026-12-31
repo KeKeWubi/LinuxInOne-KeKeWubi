@@ -1,0 +1,259 @@
+name: build
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 与 keke-data.lock 保持一致；改版本时两边一起改
+  LIBRIME_VERSION: '1.16.0'
+  LIBRIME_COMMIT: 'a251145'
+  LUA_PLUGIN_COMMIT: '68f9c36'
+  DEPS_PREFIX: /opt/keke-deps
+
+jobs:
+  build:
+    # 固定 22.04 容器：产物 baseline 是 glibc 2.35，能覆盖
+    # Ubuntu 22.04/24.04、Debian 12/13、Fedora 39+ 及同代衍生版。
+    # arm64 用 GitHub 的 arm64 runner（公开仓库免费），容器同样是 22.04。
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+
+    steps:
+      - name: 准备容器
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+          git config --global --add safe.directory '*'
+
+      - name: 检出代码
+        run: |
+          set -euo pipefail
+          # 本仓库与 Win/Mac 版一样是 SHA-256 对象格式：actions/checkout 会先
+          # git init 出一个 sha1 仓库，随后 fetch 报 mismatched algorithms。
+          # 直接用 git clone 跟随服务端格式。（fork 的 PR 请改用 workflow_dispatch + 同仓分支）
+          git clone --quiet "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git checkout --quiet "${GITHUB_SHA}"
+          git log --oneline -3
+
+      - name: 安装构建依赖
+        run: |
+          set -euo pipefail
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config curl xz-utils dpkg-dev rpm \
+            libibus-1.0-dev libnotify-dev libglib2.0-dev \
+            libboost1.74-dev libboost-regex1.74-dev libgoogle-glog-dev \
+            libleveldb-dev libmarisa-dev libyaml-cpp-dev libopencc-dev
+          cmake --version | head -1
+          gcc --version | head -1
+          rpmbuild --version
+
+      - name: 缓存自带 librime
+        uses: actions/cache@v4
+        with:
+          path: /opt/keke-deps
+          key: keke-deps-${{ env.LIBRIME_VERSION }}-${{ env.LIBRIME_COMMIT }}-${{ env.LUA_PLUGIN_COMMIT }}-${{ matrix.arch }}-jammy
+
+      - name: 编译自带 librime（静态，内置 lua）
+        run: |
+          set -euo pipefail
+          if [ -f "${DEPS_PREFIX}/lib/librime.a" ]; then
+            echo "缓存命中，跳过编译"
+          else
+            ./package/build-librime.sh "${DEPS_PREFIX}"
+          fi
+          # lua 必须编进静态库：各发行版 liblua 的 soname 不同，留动态依赖就跨不了发行版
+          if nm -u "${DEPS_PREFIX}/lib/librime.a" 2>/dev/null | grep -q ' U lua_'; then
+            echo "❌ librime.a 还缺 lua 符号，内置 lua 没编进去"; exit 1
+          fi
+
+      - name: 编译引擎
+        run: |
+          set -euo pipefail
+          EXTRA="$(ls /usr/lib/*/libboost_regex.a);$(ls /usr/lib/*/libglog.a);$(ls /usr/lib/*/libleveldb.a);$(ls /usr/lib/*/libmarisa.a);$(ls /usr/lib/*/libyaml-cpp.a);$(ls /usr/lib/*/libopencc.so)"
+          echo "静态依赖：${EXTRA}"
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DRIME_DATA_DIR=/usr/share/keke-wubi/rime-data \
+            -DRime_INCLUDE_DIR="${DEPS_PREFIX}/include" \
+            -DRime_LIBRARIES="${DEPS_PREFIX}/lib/librime.a" \
+            -DKEKE_EXTRA_LIBS="${EXTRA}"
+          cmake --build build -j"$(nproc)"
+          ./build/ibus-engine-keke --version
+
+      - name: 打三种包
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^version=//p' keke-data.lock | head -1)"
+          export KEKE_VERSION="${VERSION}+n$(date -u +%Y%m%d).$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          export KEKE_ARCH="${{ matrix.arch }}"
+          ./package/build-deb.sh build
+          ./package/build-rpm.sh build
+          ./package/build-tarball.sh build
+          ls -l dist/
+
+      - name: 包内容自检
+        run: |
+          set -euo pipefail
+          echo "== deb 元数据"
+          DEB="$(ls dist/*.deb)"
+          dpkg-deb -f "${DEB}" Depends
+          if dpkg-deb -f "${DEB}" Depends | grep -qE 'librime|liblua'; then
+            echo "❌ 还依赖发行版 librime / liblua"; exit 1
+          fi
+
+          echo "== rpm 元数据"
+          RPM="$(ls dist/*.rpm)"
+          rpm -qp --requires "${RPM}"
+          rpm -qpl "${RPM}" | sort > /tmp/rpmfiles.txt
+          for need in /usr/lib/keke-wubi/ibus-engine-keke \
+                      /usr/share/ibus/component/keke.xml \
+                      /usr/share/keke-wubi/rime-data/default.yaml \
+                      /usr/share/keke-wubi/rime-data/keke_wubi_86.schema.yaml \
+                      /usr/share/keke-wubi/rime-data/lua/keke_wubi_fuzzy_z.lua \
+                      /usr/share/keke-wubi/icons/keke.png \
+                      /usr/bin/keke-wubi-add-input-source; do
+            grep -qx "${need}" /tmp/rpmfiles.txt || { echo "❌ rpm 缺 ${need}"; exit 1; }
+          done
+
+          echo "== 三种包文件清单一致"
+          dpkg-deb -c "${DEB}" | awk '{print $6}' | sed 's|^\./||' | grep -v '/$' | sort > /tmp/debfiles.txt
+          grep -vE '^DEBIAN/' /tmp/debfiles.txt > /tmp/debfiles2.txt
+          TGZ="$(ls dist/*.tar.gz)"
+          tar tzf "${TGZ}" | sed 's|^[^/]*/||' \
+            | grep -v '/$' | grep -vx -e VERSION -e README.md -e install.sh -e uninstall.sh | sort > /tmp/tgzfiles.txt
+          if ! diff -q /tmp/debfiles2.txt /tmp/tgzfiles.txt; then
+            echo "❌ deb 与 tar.gz 文件清单不一致"; diff /tmp/debfiles2.txt /tmp/tgzfiles.txt | head -20; exit 1
+          fi
+          echo "✅ 三种包内容一致"
+
+      - name: 装包真部署自检
+        run: |
+          set -uo pipefail   # 诊断命令失败不能把整步提前掐死
+          DEB="$(ls dist/*.deb)"
+          dpkg -i "${DEB}"
+          ENGINE=/usr/lib/keke-wubi/ibus-engine-keke
+          test -x "${ENGINE}" || { echo "❌ 引擎不存在"; exit 1; }
+
+          echo "== 动态依赖（不应出现 librime / liblua）"
+          ldd "${ENGINE}" || true
+          if ldd "${ENGINE}" | grep -qE 'librime|liblua'; then
+            echo "❌ 内核没静态链进去"; exit 1
+          fi
+
+          echo "== 以普通用户跑一次离线部署"
+          id keke >/dev/null 2>&1 || useradd -m keke
+          su keke -c "${ENGINE} --build" || true
+          echo "== 用户目录"
+          ls -la /home/keke/.config/ibus/rime 2>/dev/null || true
+          echo "== 产物"
+          find /home/keke/.config/ibus/rime -name '*.bin' 2>/dev/null | head -20 || true
+          echo "== 日志"
+          tail -30 "$(ls -t /tmp/rime.keke.INFO 2>/dev/null | head -1)" 2>/dev/null || true
+          if find /home/keke/.config/ibus/rime -name 'keke_wubi_86.table.bin' | grep -q .; then
+            echo "✅ 可可五笔 86 方案已成功编译进用户目录"
+          else
+            echo "❌ 没找到 keke_wubi_86.table.bin，部署失败"; exit 1
+          fi
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: keke-wubi-${{ matrix.arch }}
+          path: dist/*
+
+  # 装得上才算数：同一份 deb 到别的发行版里让 apt 解一遍依赖
+  install-check:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:bookworm
+          - debian:trixie
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: keke-wubi-amd64
+          path: dist
+      - name: apt 装一遍
+        run: |
+          set -euo pipefail
+          apt-get update
+          DEB="$(ls dist/*.deb)"
+          apt-get install -y --no-install-recommends "${DEB}"
+          dpkg -s keke-wubi | head -5
+          test -f /usr/share/ibus/component/keke.xml
+          /usr/lib/keke-wubi/ibus-engine-keke --version
+          echo "✅ ${{ matrix.image }} 装得上、跑得了"
+
+  # rpm 的依赖名只有 Fedora 认得，必须到 Fedora 里装一次
+  rpm-check:
+    needs: build
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: keke-wubi-amd64
+          path: dist
+      - name: dnf 装一遍
+        run: |
+          set -euo pipefail
+          RPM="$(ls dist/*.rpm)"
+          dnf install -y "${RPM}"
+          test -f /usr/share/ibus/component/keke.xml
+          /usr/lib/keke-wubi/ibus-engine-keke --version
+          echo "✅ Fedora 装得上、跑得了"
+
+  release:
+    needs: [build, install-check, rpm-check]
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: 更新 nightly 预发行
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: nightly
+          prerelease: true
+          body: |
+            可可五笔 Linux 版滚动预览构建（对应提交 ${{ github.sha }}）。
+
+            - deb（Debian/Ubuntu）：`sudo apt install ./keke-wubi_*.deb`
+            - rpm（Fedora/RHEL/openSUSE）：`sudo dnf install ./keke-wubi-*.rpm`
+            - tar.gz（其它发行版）：解包后 `sudo ./install.sh`
+
+            装完 `ibus restart`，用 `keke-wubi-add-input-source` 加进输入源。
+          files: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.gz
+            dist/*.sha256

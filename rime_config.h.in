@@ -1,0 +1,14 @@
+#ifndef KEKE_WUBI_CONFIG_H_
+#define KEKE_WUBI_CONFIG_H_
+
+// 由 CMake 注入。改版本号请改 CMakeLists.txt 里的 keke_wubi_version。
+#define KEKE_WUBI_VERSION "@keke_wubi_version@"
+
+// 随包分发的图标目录（中文/英文/部署/同步 状态图标）
+#define KEKE_WUBI_ICONS_DIR "@keke_icons_dir@"
+
+// 随包分发的 Rime 共享数据目录（方案、词库、lua）。
+// 与发行版自带的 /usr/share/rime-data 完全隔离，互不影响。
+#define KEKE_WUBI_SHARED_DATA_DIR "@RIME_DATA_DIR@"
+
+#endif  // KEKE_WUBI_CONFIG_H_

@@ -1,0 +1,5 @@
+# 可可五笔配置的来源与锁定版本（tools/keke-sync.sh 按这里同步）
+# 与 Mac 版用同一个提交，四个平台装出来的方案/词库字节一致。
+repo=https://github.com/KeKeWubi/Rime-KeKeWuBi.git
+commit=6cf67ffeff5f3c91328a5871664e1014b5f5df29
+date=2026-12-28

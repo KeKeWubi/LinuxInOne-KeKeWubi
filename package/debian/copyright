@@ -1,0 +1,25 @@
+可可五笔 Linux 版（keke-wubi）
+===============================
+
+本包由几部分拼成，许可各归各：
+
+1. IBus 引擎外壳（/usr/lib/keke-wubi/ibus-engine-keke 与
+   /usr/share/ibus/component/keke.xml，以及 /usr/bin/keke-wubi-add-input-source）
+   来自 rime/ibus-rime（作者 GONG Chen 等），GPL-3.0-or-later。
+   全文见 /usr/share/doc/keke-wubi/LICENSE-GPLv3.txt。
+
+2. 可可五笔配置（/usr/share/keke-wubi/rime-data 里的方案、词库、lua）
+   来自 KeKeWubi/Rime-KeKeWuBi（作者 苏轲），MIT。
+   全文见 /usr/share/doc/keke-wubi/LICENSE-KeKeWubi.txt。
+
+3. Rime 基础配置（rime-data 里的 key_bindings / punctuation / symbols）
+   来自 rime/rime-prelude，LGPL-3.0-or-later。
+   全文见 /usr/share/doc/keke-wubi/LICENSE-rime-prelude.txt。
+
+随包图标：keke.png / zh.png 取自可可五笔的 K 标识（MIT）；
+abc / disabled / reload / sync 四个状态图标来自 rime/ibus-rime 的
+Freecns Cumulus 图标（见上游 icons/LICENSE-Freecns.txt）。
+
+Rime 内核以静态库形式链接进 ibus-engine-keke：librime 1.16.0 来自
+rime/librime（BSD-3-Clause），插件来自 hchunhui/librime-lua（MIT），
+内置的 lua 5.4.8 解释器来自 lua.org（MIT）。

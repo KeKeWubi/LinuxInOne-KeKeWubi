@@ -1,0 +1,8 @@
+#!/bin/sh
+# 卸载/升级前：停掉正在跑的引擎进程，避免旧二进制被占用，
+# 也避免升级后 ibus 手上还挂着一个已删除的可执行文件。
+set -e
+
+pkill -f '/keke-wubi/ibus-engine-keke' 2>/dev/null || true
+
+exit 0

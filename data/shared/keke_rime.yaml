@@ -1,0 +1,26 @@
+# 可可五笔 Linux 版前端配置（IBus 专用，对应上游 ibus-rime 的 ibus_rime.yaml）
+#
+# 部署时 rime 会把这份文件复制到用户目录（~/.config/keke-wubi/keke_rime.yaml），
+# 之后改用户目录那份才生效；改这里 = 改新装用户的默认值。
+#
+# 只影响「怎么显示」，不影响输入规则（方案、词库、lua 都在 shared 数据目录里）。
+
+config_version: '1.7'
+
+style:
+  # 候选框横排（false 竖排）
+  horizontal: true
+
+  # 编码内嵌到输入框里（inline preedit）。关掉则编码显示在浮动窗口里
+  inline_preedit: true
+
+  # 内嵌时显示什么：
+  #   composition 显示正在敲的编码
+  #   preview     显示转换后的候选（和 Windows/macOS 版看到的一致）
+  preedit_style: preview
+
+  # 内嵌光标位置：insert 在插入点，select 在编码开头
+  cursor_type: insert
+
+  # 中英切换时在光标处短暂提示「中 / 英」
+  status_hint: true

@@ -1,0 +1,21 @@
+# 可可五笔 Linux 版的版本锁。改这里 = 换随包内容。
+#
+# 与 Windows 的 keke-data.lock、macOS 的 data/keke/SOURCE 同一个思路：
+# 同一个包版本永远由同一批提交产出，排错时不用猜用户装的是哪份方案。
+
+# 包版本（deb 的 Version 字段）。正式发版时改这里；CI 打 nightly 时会覆盖成
+# <version>+n<日期>.<sha>，不写回仓库。
+version=1.6.1+keke1
+
+# 可可配置仓库（方案/词库/lua）的提交，与 macOS 版一致
+keke_repo=https://github.com/KeKeWubi/Rime-KeKeWuBi.git
+keke_commit=6cf67ffeff5f3c91328a5871664e1014b5f5df29
+
+# Rime 基础配置（prelude）的提交
+prelude_commit=f84155789a78912f7b7dada7549618a7146345b7
+
+# 自带的 Rime 内核与 lua 插件
+librime_version=1.16.0
+lua_version=5.4.8
+librime_commit=a251145
+lua_plugin_commit=68f9c36

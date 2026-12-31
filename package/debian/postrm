@@ -1,0 +1,10 @@
+#!/bin/sh
+# 卸载后：再刷一次组件缓存，把 keke.xml 从 ibus 的缓存里清掉。
+# 用户目录 ~/.config/ibus/rime（与官方 ibus-rime 共用）一律不动，那是用户的配置与词库。
+set -e
+
+if command -v ibus >/dev/null 2>&1; then
+    ibus write-cache --system >/dev/null 2>&1 || true
+fi
+
+exit 0
