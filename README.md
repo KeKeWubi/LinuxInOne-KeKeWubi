@@ -10,9 +10,17 @@
 - 词库：约 24 万条，与 Windows / macOS 版同一提交（见 `data/keke/SOURCE`）
 - 自带 `librime 1.16.0` + `librime-lua` + 内置 lua 5.4.8（全部静态进引擎）：
   分号临时英文、左右 Shift 双模式、`` ` `` 引导生僻字、字表过滤开箱即用
+- opencc 也随包自带一份（引擎走 `$ORIGIN` 加载），Fedora 的 opencc 早已是 soname 1.2，
+  不这样同一份二进制跨不过发行版；说明见 `package/THIRD-PARTY.md`
 - 三种包：deb（Debian/Ubuntu）、rpm（Fedora/RHEL/openSUSE）、tar.gz（其它）
 - x86_64 与 arm64 两个架构
 - 用户目录沿用 ibus 生态的 `~/.config/ibus/rime`（可用 `KEKE_WUBI_USER_DATA_DIR` 改）
+
+## 下载
+
+预览构建（nightly，滚动更新，amd64 与 arm64 各三个包）：
+
+<https://github.com/KeKeWubi/LinuxInOne-KeKeWubi/releases/tag/nightly>
 
 ## 安装
 
