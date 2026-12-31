@@ -26,7 +26,14 @@ RPM_VERSION="${VERSION%%+*}"
 RPM_RELEASE="${VERSION#*+}"
 [[ "${RPM_RELEASE}" == "${VERSION}" ]] && RPM_RELEASE="1"
 
+# deb 用 amd64/arm64，rpm 用 x86_64/aarch64：rpmbuild 的 --target 只认后者，
+# 传 arm64 时 Ubuntu 的 rpm 4.17 认不出这个架构，%{_arch} 会不展开、%files 全炸。
 ARCH="${KEKE_ARCH:-$(uname -m)}"
+case "${ARCH}" in
+    amd64|x86_64|x86-64) RPM_ARCH="x86_64" ;;
+    arm64|aarch64)       RPM_ARCH="aarch64" ;;
+    *)                   RPM_ARCH="${ARCH}" ;;
+esac
 
 command -v rpmbuild >/dev/null 2>&1 || {
     echo "缺 rpmbuild（Ubuntu: apt install rpm）" >&2
@@ -45,20 +52,20 @@ sed -e "s|@RPM_VERSION@|${RPM_VERSION}|g" \
     -e "s|@STAGEDIR@|${STAGE}|g" \
     "${ROOT}/package/rpm/keke-wubi.spec.in" > "${TOPDIR}/SPECS/keke-wubi.spec"
 
-echo "== rpmbuild（${RPM_VERSION}-${RPM_RELEASE}，${ARCH}）"
+echo "== rpmbuild（${RPM_VERSION}-${RPM_RELEASE}，${RPM_ARCH}）"
 rpmbuild -bb \
     --define "_topdir ${TOPDIR}" \
     --define "_binary_payload w9.gzdio" \
     --define "debug_package %{nil}" \
-    --target "${ARCH}" \
+    --target "${RPM_ARCH}" \
     "${TOPDIR}/SPECS/keke-wubi.spec" >/dev/null
 
 OUT="${ROOT}/dist"
 mkdir -p "${OUT}"
 RPM="$(find "${TOPDIR}/RPMS" -name 'keke-wubi-*.rpm' | head -1)"
 [[ -n "${RPM}" ]] || { echo "rpmbuild 没出包" >&2; exit 1; }
-cp "${RPM}" "${OUT}/keke-wubi-${RPM_VERSION}-${RPM_RELEASE}.${ARCH}.rpm"
-RPM="${OUT}/keke-wubi-${RPM_VERSION}-${RPM_RELEASE}.${ARCH}.rpm"
+cp "${RPM}" "${OUT}/keke-wubi-${RPM_VERSION}-${RPM_RELEASE}.${RPM_ARCH}.rpm"
+RPM="${OUT}/keke-wubi-${RPM_VERSION}-${RPM_RELEASE}.${RPM_ARCH}.rpm"
 
 ( cd "${OUT}" && sha256sum "$(basename "${RPM}")" > "$(basename "${RPM}").sha256" )
 
