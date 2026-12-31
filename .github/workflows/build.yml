@@ -257,6 +257,18 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: 先清掉 nightly 上的旧产物
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 滚动 tag 只留当前这一版的产物：否则每推一次就多挂 12 个旧文件，
+          # 用户看到一堆同名不同 sha 的包，不知道该下哪个。
+          gh release view nightly --repo "${GITHUB_REPOSITORY}" --json assets \
+            -q '.assets[].name' 2>/dev/null | while read -r name; do
+              [[ -n "${name}" ]] && gh release delete-asset nightly "${name}" \
+                --repo "${GITHUB_REPOSITORY}" -y || true
+            done
+
       - name: 更新 nightly 预发行
         uses: softprops/action-gh-release@v2
         with:
