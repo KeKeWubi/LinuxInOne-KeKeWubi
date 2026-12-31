@@ -154,17 +154,24 @@ jobs:
         run: |
           set -uo pipefail   # 诊断命令失败不能把整步提前掐死
           DEB="$(ls "$PWD"/dist/*.deb)"
-          # 用 apt 装本地包：顺手把 Depends（ibus、libnotify4、libopencc1.1）一起装上，
+          # 用 apt 装本地包：顺手把 Depends（ibus、libnotify4）一起装上，
           # 也就顺带验证了在 jammy 上依赖可解。容器里没有 dbus，但 --build 不需要。
           apt-get update -qq
           apt-get install -y --no-install-recommends "${DEB}"
           ENGINE=/usr/lib/keke-wubi/ibus-engine-keke
           test -x "${ENGINE}" || { echo "❌ 引擎不存在"; exit 1; }
 
-          echo "== 动态依赖（不应出现 librime / liblua）"
+          echo "== 动态依赖（不应出现 librime / liblua，opencc 要落回包内）"
           ldd "${ENGINE}" || true
           if ldd "${ENGINE}" | grep -qE 'librime|liblua'; then
             echo "❌ 内核没静态链进去"; exit 1
+          fi
+          if ldd "${ENGINE}" | grep -q 'not found'; then
+            echo "❌ 有找不到的动态库"; exit 1
+          fi
+          if ldd "${ENGINE}" | grep -q 'libopencc'; then
+            ldd "${ENGINE}" | grep 'libopencc' | grep -q '/usr/lib/keke-wubi/' || {
+              echo "❌ opencc 不是从包内加载的"; exit 1; }
           fi
 
           echo "== 以普通用户跑一次离线部署"
@@ -213,8 +220,10 @@ jobs:
           apt-get install -y --no-install-recommends "${DEB}"
           dpkg -s keke-wubi | head -5
           test -f /usr/share/ibus/component/keke.xml
+          ldd /usr/lib/keke-wubi/ibus-engine-keke | grep 'libopencc' | grep -q '/usr/lib/keke-wubi/' \
+            || { echo "❌ opencc 没从包内加载"; exit 1; }
           /usr/lib/keke-wubi/ibus-engine-keke --version
-          echo "✅ ${{ matrix.image }} 装得上、跑得了"
+          echo "✅ ${{ matrix.image }} 装得上、跑得了（opencc 走包内）"
 
   # rpm 的依赖名只有 Fedora 认得，必须到 Fedora 里装一次
   rpm-check:
@@ -226,25 +235,16 @@ jobs:
         with:
           name: keke-wubi-amd64
           path: dist
-      - name: 摸清 Fedora 的 opencc 底细
-        run: |
-          set +e
-          echo "== 谁提供 libopencc"
-          dnf -q repoquery --whatprovides 'libopencc.so*' || true
-          echo "== opencc 包版本与文件"
-          dnf -q repoquery --qf '%{name}-%{version}-%{release}\n' opencc opencc-libs 2>/dev/null || true
-          dnf -q repoquery -l opencc 2>/dev/null | grep -E 'libopencc' || true
-          echo "== glibc"
-          ldd --version | head -1
-
       - name: dnf 装一遍
         run: |
           set -euo pipefail
           RPM="$(ls "$PWD"/dist/*.rpm)"
           dnf install -y "${RPM}"
           test -f /usr/share/ibus/component/keke.xml
+          ldd /usr/lib/keke-wubi/ibus-engine-keke | grep 'libopencc' | grep -q '/usr/lib/keke-wubi/' \
+            || { echo "❌ opencc 没从包内加载"; exit 1; }
           /usr/lib/keke-wubi/ibus-engine-keke --version
-          echo "✅ Fedora 装得上、跑得了"
+          echo "✅ Fedora 装得上、跑得了（opencc 走包内）"
 
   release:
     needs: [build, install-check, rpm-check]

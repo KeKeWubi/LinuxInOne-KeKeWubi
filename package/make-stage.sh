@@ -31,6 +31,30 @@ mkdir -p "${STAGE}"
 echo "== 安装引擎、组件描述、图标（prefix=${PREFIX}，版本 ${VERSION}）"
 DESTDIR="${STAGE}" cmake --install "${BUILD}" --strip --prefix "${PREFIX}"
 
+echo "== 自带 opencc 动态库"
+# librime 1.16 硬链接 opencc，而各发行版 soname 不一样（Debian/Ubuntu 1.1、
+# Fedora 45 已是 1.2），留成发行版依赖的话同一份二进制跨不过去。
+# 引擎已带 $ORIGIN，把编译时实际链进去的那份 .so 放到同目录即可。
+ENGINE_STAGED="${STAGE}${PREFIX}/lib/keke-wubi/ibus-engine-keke"
+OPENCC_SO="$(ldd "${ENGINE_STAGED}" | awk '/libopencc\.so/ {print $3; exit}')"
+if [[ -n "${OPENCC_SO}" && -f "${OPENCC_SO}" ]]; then
+    OPENCC_SONAME="$(readelf -d "${OPENCC_SO}" | sed -n 's/.*Library soname: \[\(.*\)\]/\1/p')"
+    [[ -n "${OPENCC_SONAME}" ]] || { echo "读不出 libopencc 的 soname" >&2; exit 1; }
+    install -m 0755 "${OPENCC_SO}" "${STAGE}${PREFIX}/lib/keke-wubi/${OPENCC_SONAME}"
+    command -v strip >/dev/null 2>&1 && strip --strip-unneeded "${STAGE}${PREFIX}/lib/keke-wubi/${OPENCC_SONAME}" || true
+    # 装到 stage 里之后再解一次：必须命中 stage 里那份，且不能有 not found
+    ldd "${ENGINE_STAGED}" | grep -q "${STAGE}${PREFIX}/lib/keke-wubi/${OPENCC_SONAME}" || {
+        echo "引擎没从自带目录里取 opencc（RPATH 没生效？）" >&2; ldd "${ENGINE_STAGED}" >&2 || true; exit 1; }
+    if ldd "${ENGINE_STAGED}" | grep -q 'not found'; then
+        echo "自带依赖还没配齐" >&2
+        ldd "${ENGINE_STAGED}" >&2 || true
+        exit 1
+    fi
+    echo "   自带 ${OPENCC_SONAME}"
+else
+    echo "   引擎没有链 opencc，跳过" >&2
+fi
+
 echo "== 拼装 Rime 数据目录"
 "${ROOT}/tools/keke-bundle.sh" "${STAGE}/usr/share/keke-wubi/rime-data"
 
@@ -45,6 +69,7 @@ cp "${ROOT}/LICENSE" "${DOC}/LICENSE-GPLv3.txt"
 cp "${ROOT}/data/keke/LICENSE" "${DOC}/LICENSE-KeKeWubi.txt"
 cp "${ROOT}/data/shared/LICENSE-rime-prelude.txt" "${DOC}/LICENSE-rime-prelude.txt"
 cp "${ROOT}/package/debian/copyright" "${DOC}/copyright"
+cp "${ROOT}/package/THIRD-PARTY.md" "${DOC}/THIRD-PARTY.md"
 cp "${ROOT}/README.md" "${DOC}/README.md"
 printf '%s\n' "${VERSION}" > "${STAGE}/usr/share/keke-wubi/VERSION"
 

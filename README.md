@@ -98,22 +98,24 @@ rm -rf ~/.config/ibus/rime         # 想连用户词库一起清掉再执行这�
   `/tmp/rime.keke.*`；用户目录下的 `build/` 里应该有 `keke_wubi_86.table.bin` 等产物。
 - 生僻字反引号不出字：多半是 `lua/keke_fuzzy_z_*.idx` 与词库字节不匹配
   （换行被转换过），重新 `tools/keke-sync.sh` 后重编。
-- 提示缺 `libopencc.so.1.1`：装 `libopencc1.1`（Debian/Ubuntu）或 `opencc`（Fedora）。
+- 方案里写了 `simplifier` / 简繁转换却报 opencc 错误：转换数据不在包里，
+  要自己装发行版的 opencc 数据，并把 `opencc_config` 写成绝对路径
+  （引擎本身用的 opencc 库随包自带，见 `package/THIRD-PARTY.md`）。
 
 ## 开发与构建
 
 ```bash
-# 依赖（Ubuntu 22.04；lua 不用装，源码内置）
+# 依赖（Ubuntu 22.04；lua 与 glog 都不用装，脚本自己编）
 sudo apt install build-essential cmake ninja-build pkg-config curl xz-utils rpm \
   libibus-1.0-dev libnotify-dev libglib2.0-dev \
-  libboost1.74-dev libboost-regex1.74-dev libgoogle-glog-dev \
+  libboost1.74-dev libboost-regex1.74-dev libsnappy-dev \
   libleveldb-dev libmarisa-dev libyaml-cpp-dev libopencc-dev
 
 ./package/build-librime.sh                     # 编自带 librime（静态、内置 lua）到 /opt/keke-deps
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
   -DRime_INCLUDE_DIR=/opt/keke-deps/include \
   -DRime_LIBRARIES=/opt/keke-deps/lib/librime.a \
-  -DKEKE_EXTRA_LIBS="$(ls /usr/lib/*/libboost_regex.a);$(ls /usr/lib/*/libglog.a);$(ls /usr/lib/*/libleveldb.a);$(ls /usr/lib/*/libmarisa.a);$(ls /usr/lib/*/libyaml-cpp.a);$(ls /usr/lib/*/libopencc.so)"
+  -DKEKE_EXTRA_LIBS="$(cat /opt/keke-deps/keke-extra-libs)"
 cmake --build build
 
 ./package/build-deb.sh build       # 三种包都打，产物在 dist/

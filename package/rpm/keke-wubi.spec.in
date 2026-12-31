@@ -9,13 +9,18 @@ URL:            https://keke.kim/
 Requires:       ibus
 Requires:       glib2
 Requires:       libnotify
-Requires:       opencc
 Requires:       glibc
 Requires:       libstdc++
 
+# 自带 opencc（装进 /usr/lib/keke-wubi，引擎走 $ORIGIN 加载）。
+# 不屏蔽的话 rpmbuild 会按 soname 生成 libopencc.so.1.1 的硬依赖，
+# 而 Fedora 45 上 opencc 的 soname 已经是 1.2，装不上。
+%global __requires_exclude ^libopencc\.so
+
 %description
 可可五笔是面向五笔用户的 Rime 定制发行版：自带 Rime 内核与 lua 插件，
-内置 86 / 98 / 新世纪三套五笔方案和约 24 万条词库，装完即可输入。
+内置 86 / 98 / 新世纪三套五笔方案和约 24 万条词库，装完即可输入；
+Rime 内核、lua 插件与 opencc 都随包自带，不依赖发行版的版本。
 
 本包为 Linux（IBus）版，方案与词库跟 Windows、macOS 版同源同版本。
 安装后在「设置 → 键盘 → 输入源」里添加「汉语（可可五笔）」即可，
@@ -27,6 +32,7 @@ cp -a @STAGEDIR@/. %{buildroot}/
 
 %files
 /usr/lib/keke-wubi/ibus-engine-keke
+/usr/lib/keke-wubi/libopencc.so.*
 /usr/share/ibus/component/keke.xml
 /usr/share/keke-wubi
 /usr/bin/keke-wubi-add-input-source

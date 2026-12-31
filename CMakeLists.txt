@@ -63,6 +63,13 @@ target_link_libraries(ibus-engine-keke
   pthread
   m)   # 静态 librime 里 user_db 等用到 exp/log，必须显式带 -lm
 
+# opencc 单独自带：Debian/Ubuntu 的 soname 是 libopencc.so.1.1，Fedora 45 已经
+# 升到 libopencc.so.1.2，动态依赖到哪个发行版都跨不过去。make-stage.sh 会把
+# 编译时用到的那个 .so 一起塞进 /usr/lib/keke-wubi，所以这里给引擎加 $ORIGIN，
+# 让它先在同一目录里找。
+set_target_properties(ibus-engine-keke PROPERTIES
+  INSTALL_RPATH "\$ORIGIN")
+
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/rime.xml.in"
   "${CMAKE_CURRENT_BINARY_DIR}/keke.xml"
