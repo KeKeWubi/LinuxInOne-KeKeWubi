@@ -119,14 +119,14 @@ jobs:
         run: |
           set -euo pipefail
           echo "== deb 元数据"
-          DEB="$(ls dist/*.deb)"
+          DEB="$(ls "$PWD"/dist/*.deb)"
           dpkg-deb -f "${DEB}" Depends
           if dpkg-deb -f "${DEB}" Depends | grep -qE 'librime|liblua'; then
             echo "❌ 还依赖发行版 librime / liblua"; exit 1
           fi
 
           echo "== rpm 元数据"
-          RPM="$(ls dist/*.rpm)"
+          RPM="$(ls "$PWD"/dist/*.rpm)"
           rpm -qp --requires "${RPM}"
           rpm -qpl "${RPM}" | sort > /tmp/rpmfiles.txt
           for need in /usr/lib/keke-wubi/ibus-engine-keke \
@@ -142,7 +142,7 @@ jobs:
           echo "== 三种包文件清单一致"
           dpkg-deb -c "${DEB}" | awk '{print $6}' | sed 's|^\./||' | grep -v '/$' | sort > /tmp/debfiles.txt
           grep -vE '^DEBIAN/' /tmp/debfiles.txt > /tmp/debfiles2.txt
-          TGZ="$(ls dist/*.tar.gz)"
+          TGZ="$(ls "$PWD"/dist/*.tar.gz)"
           tar tzf "${TGZ}" | sed 's|^[^/]*/||' \
             | grep -v '/$' | grep -vx -e VERSION -e README.md -e install.sh -e uninstall.sh | sort > /tmp/tgzfiles.txt
           if ! diff -q /tmp/debfiles2.txt /tmp/tgzfiles.txt; then
@@ -153,7 +153,7 @@ jobs:
       - name: 装包真部署自检
         run: |
           set -uo pipefail   # 诊断命令失败不能把整步提前掐死
-          DEB="$(ls dist/*.deb)"
+          DEB="$(ls "$PWD"/dist/*.deb)"
           # 用 apt 装本地包：顺手把 Depends（ibus、libnotify4、libopencc1.1）一起装上，
           # 也就顺带验证了在 jammy 上依赖可解。容器里没有 dbus，但 --build 不需要。
           apt-get update -qq
@@ -209,7 +209,7 @@ jobs:
         run: |
           set -euo pipefail
           apt-get update
-          DEB="$(ls dist/*.deb)"
+          DEB="$(ls "$PWD"/dist/*.deb)"
           apt-get install -y --no-install-recommends "${DEB}"
           dpkg -s keke-wubi | head -5
           test -f /usr/share/ibus/component/keke.xml
@@ -229,7 +229,7 @@ jobs:
       - name: dnf 装一遍
         run: |
           set -euo pipefail
-          RPM="$(ls dist/*.rpm)"
+          RPM="$(ls "$PWD"/dist/*.rpm)"
           dnf install -y "${RPM}"
           test -f /usr/share/ibus/component/keke.xml
           /usr/lib/keke-wubi/ibus-engine-keke --version
