@@ -154,7 +154,10 @@ jobs:
         run: |
           set -uo pipefail   # 诊断命令失败不能把整步提前掐死
           DEB="$(ls dist/*.deb)"
-          dpkg -i "${DEB}"
+          # 用 apt 装本地包：顺手把 Depends（ibus、libnotify4、libopencc1.1）一起装上，
+          # 也就顺带验证了在 jammy 上依赖可解。容器里没有 dbus，但 --build 不需要。
+          apt-get update -qq
+          apt-get install -y --no-install-recommends "${DEB}"
           ENGINE=/usr/lib/keke-wubi/ibus-engine-keke
           test -x "${ENGINE}" || { echo "❌ 引擎不存在"; exit 1; }
 
